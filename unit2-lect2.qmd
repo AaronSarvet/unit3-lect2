@@ -1,0 +1,583 @@
+---
+title: "Introduction to Generalized Linear Models"
+
+format:
+  revealjs:
+    slide-level: 2
+    incremental: true
+    slide-number: true
+    controls: true
+    autoScale: true
+    minScale: 0.6
+    maxScale: 1.0
+    center: false
+    margin: 0.05
+    css: styles.css
+
+    html-math-method:
+      method: mathjax
+      url: https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
+    mathjax:
+      macros:
+        independent: "\\perp\\!\\!\\perp"
+---
+
+
+```{r setup, echo=FALSE}
+library(tidyverse)
+library(pander)
+```
+
+## Agenda
+
+- Review
+  - Identifying causal effects with the backdoor theorem
+- Introducing Unit 2: Generalized linear models
+  - Logistic as GLM
+  - MLE for GLM
+
+# Backdoor theorem review
+
+- Start with a DAG representing an NPSEM-IE
+- Consider a set of covariates **not caused** by treatment
+- If these covariates block all **backdoor** paths (and positivity holds), then:
+  - the g-formula identifies $\mathbb{E}[Y^a]$
+  
+# Take-home big picture from causal inference module
+
+- Potential outcomes helps us:
+  - Define causal targets
+  - connect observational data and ideal clinical trials (consistency, positivity, exchangeability)
+  - motivate explicit estimators (g-formula, IPW)
+- DAGs help us:
+ - encode substantive knowledge to justify exchangeability ("draw" your assumptions!)
+
+## Overview of Unit 2
+
+-   Introduction to GLMs
+    -   general mathematical formulation & likelihood function
+    -   common models: logistic, poisson
+-   Fitting non-linear relationships using splines
+    -   Basic introduction to mathematical set-up of splines (basis functions, coefficients, etc…)
+    -   Knot choice vs. penalized splines w/discussion of overfitting
+- Using GLMs and splines for estimation of causal effects
+
+## GLMs
+
+Generalized Linear Models (GLMs) extend traditional linear regression to handle a wider range of data types and distributions.
+
+-   3 Components:
+    -   The probability distribution of the outcome variable $Y$
+    -   The linear combination of predictor variables, $$\eta =\beta_0 +\beta_1 x_1 +\beta_2 x_2 + \cdots +\beta_p x_p$$
+    -   The link function $g$ such that\
+        $$g(\mu)=\eta, \text{ where } \mu=E(Y|x_1, x_2, \dots, x_p)$$
+
+## GLMs - Examples
+
+::: incremental
+1)  Continuous outcomes following a normal distribution $Y\sim N(\mu, \sigma^2)$ with identity link ($g(\mu)=\mu$)
+
+2)  Binary outcomes, $Y \sim Bernoulli(\mu)$ with logit link $\displaystyle\left( g(\mu)=\log\Big(\frac{\mu}{1-\mu}\Big)\right)$ $\Rightarrow  \text{ Logistic Regression}$
+
+3)  Count outcomes, $Y \sim Poisson(\mu)$ with log link $\displaystyle\left( g(\mu)=\log(\mu)\right)$ $\Rightarrow  \text{ Poisson Regression}$
+:::
+
+## GLMs - Examples
+
+1)  Continuous outcomes following a normal distribution $Y\sim N(\mu, \sigma^2)$ with identity link ($g(\mu)=\mu$) $\Rightarrow  \text{ Linear Regression}$
+
+2)  Binary outcomes, $Y \sim Bernoulli(\mu)$ with logit link $\displaystyle\left( g(\mu)=\log\Big(\frac{\mu}{1-\mu}\Big)\right)$ $\Rightarrow  \textcolor{purple}{\text{ Logistic Regression}}$
+
+3)  Count outcomes, $Y \sim Poisson(\mu)$ with log link $\displaystyle\left( g(\mu)=\log(\mu)\right)$ $\Rightarrow  \text{ Poisson Regression}$
+
+# Logistic Regression
+
+## Data - Framingham Heart Study (FHS)
+
+FHS is a long term, prospective cohort study of residents of the city of Framingham, Massachusetts. It aims to investigate the risk factors and characteristics that contribute to cardiovascular disease (CVD) development.
+
+-   There are demographic, behavioral, and medical risk factors.
+    -   Demographic variables: `male`, `age`, `education`
+    -   Behavioral variables: `CurrentSmoker`, `cigsPerDay`
+    -   Medical variables: `diabetes`, `BMI` , etc.
+-   The response variable:
+    -   `TenYearCHD`: the 10 year risk of coronary heart disease(CHD)
+    -   Binary: 1 "Yes", 0 "No"
+
+## Data setup
+
+Data processing
+
+\scriptsize
+
+```{r, echo=TRUE}
+# data processing
+fhs <- read.csv("/Users/asarvet/Library/CloudStorage/OneDrive-UniversityofMassachusetts/UMass/Teaching/Topics/2026/Lectures/Unit3-GLMs/Data/framingham.csv") %>%
+  drop_na() %>%
+  mutate(
+    male = factor(male, levels = c(0, 1), labels = c("Female", "Male")),
+    currentSmoker = factor(currentSmoker,
+      levels = c(0, 1),
+      labels = c("non-smoker", "smoker")
+    ),
+    diabetes = factor(diabetes,
+      levels = c(0, 1),
+      labels = c("non-diabetic", "diabetic")
+    ),
+    TenYearCHD = factor(TenYearCHD, levels = c(0, 1), labels = c("No", "Yes"))
+  )
+```
+
+\normalsize
+
+Summary of gender, smoking, and diabetes status
+
+\scriptsize
+
+```{r, echo=TRUE}
+fhs %>%
+  select(male, currentSmoker, diabetes) %>%
+  summary()
+```
+
+\normalsize
+
+## Odds
+
+The odds of an event represent the ratio of the probability of a particular event occurring to the probability of not occurring.
+
+For some event $D$, $$\text{odds} = \frac{P(D)}{P(\text{not } D)}=\frac{P(D)}{1-P(D)}$$
+
+::: nonincremental
+\small
+
+-   If $P(D)=0.5$, the odds are 1 (equal chance of the event occurring and not occurring)
+
+-   If $P(D)>0.5$, the odds are greater 1 (the event is more likely to happen than not).
+
+-   If $P(D)<0.5$, the odds are less than 1 (the event less likely to happen than not).
+:::
+
+\normalsize
+
+## Odds Ratios (OR)
+
+Odds ratios compare the odds of an event occurring between two groups.
+
+In epidemiology, where the focus might be on the association between a disease ($D$) and the exposure of a particular factor ($X$), the odds ratio represents the ratio of the odds of disease occurrence in the exposed group to the odds in the unexposed group: \begin{align*}
+\text{OR} &=\frac{\text{odds}_{\text{exposed}}}{\text{odds}_{\text{unexposed}}} \\
+& = \frac{\small P(D|X=\text{exposed})/[1-P(D|X=\text{exposed})]}{\small P(D|X=\text{unexposed})/[1-P(D|X=\text{unexposed})]}
+\end{align*}
+
+## Odds Ratios (OR)
+
+Odds ratios compare the odds of an event occurring between two groups.
+
+In epidemiology, where the focus might be on the association between a disease ($D$) and the exposure of a particular factor ($X$), the odds ratio represents the ratio of the odds of disease occurrence in the exposed group to the odds in the unexposed group: \begin{align*}
+\text{OR} &=\frac{\text{odds}_{\text{exposed}}}{\text{odds}_{\text{unexposed}}} \\
+& = \frac{\small P(D|X=\text{exposed})/[1-P(D|X=\text{exposed})]}{\small P(D|X=\text{unexposed})/[1-P(D|X=\text{unexposed})]}
+\end{align*}
+
+\small
+
+-   If OR=1, the exposure is not related to the disease.
+
+-   If OR=0.7, the odds of disease among the exposed population is 30% lower than in the unexposed population. \normalsize
+
+## Association of genger with CHD
+
+\scriptsize
+
+```{r, echo=TRUE}
+library(epitools)
+# computes odds ratios for binary data in a 2x2 contingency table.
+or <- epitools::oddsratio(with(fhs, table(male, TenYearCHD)))
+```
+
+```{r, echo=TRUE}
+or$data
+```
+
+```{r, echo=TRUE}
+or$measure %>% round(3)
+```
+
+```{r, echo=TRUE}
+or$p.value
+```
+
+\normalsize
+
+## Logit : log-odds transformation
+
+Taking the natural logarithm of the odds gives the logit.
+
+::: nonincremental
+In logistic regression, the logarithm of the odds is modeled as a linear function of the explanatory variable $X$: $$\text{logit } P(D|X=x)=\log\left(\frac{P(D|X=x)}{1-P(D|X=x)}\right)=\beta_0+\beta_1 x$$
+
+Equivalently, $$P(D|X=x)=\frac{\exp(\beta_0+\beta_1 x)}{1+\exp(\beta_0+\beta_1 x)}$$
+:::
+
+## Why logit?
+
+Why is the logit link canonical for binary outcomes?
+
+- log-odds maps probabilities from (0, 1) to the entire real line $(-\infty, \infty)$.
+- Parameters of the model are variation independent.
+- It makes the model mathematically tractable, statistically robust, and interpretable.
+
+
+## From Logistic regression to Odds ratio
+
+With the FHS data, a logistic regression is $$\text{logit } P(\text{CHD}|G)=\log \left(\frac{P(\text{CHD}|G)}{1-P(\text{CHD}|G)}\right)=\beta_0+\beta_1 G,$$ where $G=1$ indicate males, and $G=0$ females. Then, \begin{align*}
+\text{logit } P(\text{CHD}|G=1) &=\log odds_{\text{male}}=\beta_0+\beta_1\\
+\text{logit } P(\text{CHD}|G=0) &=\log odds_{\text{female}}=\beta_0.
+\end{align*} 
+
+## From Logistic regression to Odds ratio
+
+Subtraction gives \begin{align*}
+\log odds_{\text{male}}-\log odds_{\text{female}}=\beta_1\\
+\log \frac{odds_{\text{male}}}{odds_{\text{female}}}=\beta_1.
+\end{align*} $\Rightarrow$ $\exp(\beta_1)$ represents the odds ratio comparing the odds of the outcome between the two groups (male vs. female).
+
+## Interpretation: Logistic regression to odds ratio
+
+Recall
+
+\scriptsize
+
+```{r, echo=TRUE}
+or$measure %>% round(3)
+```
+
+\normalsize
+
+Fit the logistic regression model using the `glm()` function with the family argument set to `binomial`
+
+\scriptsize
+
+```{r, echo=TRUE}
+mod1 <- glm(TenYearCHD ~ male, data = fhs, family = "binomial")
+beta1 <- coef(mod1)[2]
+exp(beta1)
+```
+
+\normalsize
+
+\small
+
+\underline{Interpretation}: \textit{"Males are estimated to have 67\% higher odds of developing coronary heart disease within 10 years compared to females."}
+
+\normalsize
+
+## Multiple logistic regression
+
+Like linear regression, additional variables can be included in logistic regression models. $$\text{logit } P(\text{CHD}_i|G_i, S_i, A_i) =\beta_0+\beta_1 G_i+\beta_2 S_i+\beta_3 A_i,$$ where $G_i, S_i$, and $A_i$ represent the gender, smoking status, and age of the $i^{th}$ individual, respectively.
+
+\scriptsize
+
+```{r, echo=TRUE}
+mod2 <- glm(TenYearCHD ~ male + currentSmoker + age, data = fhs, 
+            family = "binomial")
+```
+
+\normalsize
+
+## Interpretation of logistic regression model
+
+\scriptsize
+
+```{r, echo=TRUE}
+summary(mod2)$coef %>%  round(3)
+```
+
+\normalsize
+
+\small
+
+\underline{Interpretation of the coefficient $\beta_2$}:
+
+\textit{"Adjusting for gender and age, being a smoker is associated with a higher risk of coronary heart disease. An individual who smokes has approximately 38\% higher odds (OR = $\exp(0.320)=1.377$) of developing coronary heart disease compared to an individual of the same gender and age who does not smoke."}
+
+\normalsize
+
+```{r, include=FALSE}
+exp(0.320)
+```
+
+# Mathematical Formulation
+
+## Natural link function
+
+In GLMs, the natural link function is mathematically grounded in the exponential family's structure.
+
+A probability distribution belongs to the exponential family if a response variable $Y$ has the probability density function (or pmf) of the form $$f(y|\theta)=a(\theta)b(y)\exp(y \cdot Q(\theta)),$$ where
+
+-   $a(\theta):$ a function of the parameters
+-   $b(y):$ a function of observed data, $y$, independent of $\theta$
+-   $Q(\theta):$ the "natural parameter", called the canonical link function.
+
+## Logit link function
+
+For a binary variable $Y\sim Bernoulli(\pi),$ $E(Y)=\pi$ and the probability mass function is \begin{align*}
+f(y|\pi)&=\pi^y(1-\pi)^{1-y}\\
+&=(1-\pi)\left(\frac{\pi}{1-\pi} \right)^y = (1-\pi)\exp\left[y\cdot \log \left(\frac{\pi}{1-\pi} \right)\right].
+\end{align*} This expression matches the general form of the exponential family distribution: $$\theta=\pi, \quad a(\pi) = 1-\pi, \quad b(y)=1, \quad Q(\pi)=\displaystyle \log \left(\frac{\pi}{1-\pi} \right)$$ Thus, $\displaystyle \log \left(\frac{\pi}{1-\pi} \right) = \text{logit} (\pi)$ is the canonical link function for binary data.
+
+## Likelihood
+
+- For a dataset, the likelihood function maps parameter values to a measure of how well those values explain the data.
+- The parameters in the logistic regression ($\beta_0, \beta_1, \cdots, \beta_k$) are estimated using maximum likelihood.
+- For the binary variable $Y$ with independent observations $(y_1,y_2, \cdots, y_n),$ the likelihood is given by $$L(\boldsymbol{\beta})=\prod_{i=1}^{n} {\pi_i}^{y_i}(1-{\pi_i})^{1-{y_i}},$$ where $\pi_i=\frac{\exp(X_i\beta)}{1+\exp(X_i\beta).}$
+
+## Likelihood
+
+- The log-likelihood is used to simplify calculations: $$\ell(\boldsymbol{\beta}):=\log L(\boldsymbol{\beta}) = \sum_{i=1}^{n} \left[{y_i}\log{\pi_i}+ (1-{y_i})\log(1-{\pi_i})\right] $$
+
+## Estimating parameters
+
+The maximum likelihood estimation (MLE) is used to estimate the parameters of the model by maximizing the likelihood of the observed data. The overall principle:
+
+- Take the likelihood function $L(\beta)$
+- Find the value $\beta_{max}$ that maximizes $L(\beta)$
+  - $\beta_{max} = \arg\max\limits_{\beta}L(\beta)$
+  - Take $\hat{\beta}_{MLE} = \beta_{max}$ to be your MLE
+  
+## Estimating parameters
+
+- Trick 1: $\arg\max\limits_{\beta}L(\beta) = \arg\max\limits_{\beta}\ell(\beta)$
+- Trick 2: The maximum can be found by taking the partial derivatives of $\ell(\beta)$, setting it to 0 and solving for each $\beta_j$, $$\frac{\partial \ell(\beta)}{\partial \beta_j}=0 \text{ for all } j=1,2,...,k.$$ (provided that the partial derivatives are negative and that a solution exists).
+
+## Estimating parameters
+
+MLEs for the parameters of GLMs:
+
+- closed form solutions do not exist
+- numerical methods are used
+  the `glm` function uses the Iterative Reweighted Least Squares method, a multivariate version of Newton-Raphson method to iteratively find the zero of a function.
+
+
+
+# Poisson regression
+
+## Link function for Poisson regression
+
+In the GLM framework, Poisson regression is used to model count data (i.e., the number of events that happen in a fixed period of time or space).
+
+Assume the count response variable $Y \sim Poisson(\mu)$. Then, $E(Y) = \mu$ and the probability mass function is $$f(y|\mu)=\frac{\exp{(-\mu)}\mu^y}{y!}=\exp{(-\mu)}\frac{1}{y!}\cdot\exp{\left( y\log \mu\right)}.$$ Thus, for Poisson regression, the canonical link function is the log link ($\displaystyle \log \mu$).
+
+## Poisson Regression Model
+
+Poisson Regression Model in GLM can be written as $$\log \mu_i = \beta_0 + \mathbf{X}_i \mathbf{\beta},$$ where
+
+-   $Y_i$ is the count outcome for the $i^{th}$ observation.
+-   $\mu_i=E(Y_i|\mathbf{X}_i)$ expected value of the outcome given the covariates $\mathbf{X}_i$.
+-   $\mathbf{X}_i = [X_{i1}\; X_{i2}\; \cdots\; X_{ik}]$ is a vector of predictors for the $i^{th}$ observation.
+-   ${\beta} = [\beta_1\; \beta_2\; \cdots\; \beta_k]^{T}$
+
+## Poisson Regression Model
+
+\textbf{Note.} The logarithm maps the value of $\mu_i$ from the positive domain $[0,\infty)$ to the entire real line $(-\infty, \infty)$, which allows for a linear relationship between the transformed value and the predictors.
+
+## Poisson regression for rates using offsets
+
+- Poisson regression can also handle rate data by incorporating an offset. The offset ensures that the model accounts for differences in the scale of an exposure variable (e.g., time, population size).
+- Suppose we are studying the cases of COVID-19, $Y_i$, across several cities with different population sizes $n_i$. The model for the counts would ignore that larger cities naturally have more cases simply due to higher populations. Instead, we model the case rate: $$\lambda_i=\frac{Y_i}{n_i} \quad \text{ with }\quad E(\lambda_i) = \frac{\mu_i}{n_i}.$$
+
+## Poisson regression for rates using offsets (continued)
+
+A loglinear model for the expected rate is of the form \begin{align*}
+\log E(Y_i/n_i) &= \beta_0 + \mathbf{X}_i {\beta}\\
+\iff \log E(Y_i) - \log (n_i) &= \beta_0 + \mathbf{X}_i {\beta}\\
+\iff \qquad\;\, \log (\mu_i) \quad &= \beta_0 + \mathbf{X}_i {\beta} + \underbrace{\log (n_i)}_{\text{offset}}
+\end{align*} Thus, the Poisson regression incorporates the offset term as a predictor with its coefficient fixed to 1.
+
+The expected response count is $\mu_i=n_i\exp(\beta_0 + \mathbf{X}_i {\beta}).$
+
+\textbf{Remark.} Using an offset allows Poisson regression to make meaningful comparisons between groups with different levels of exposure.
+
+# Example with Campus Crime dataset\newline\newline  {\small \textcolor{black}{In this example, we reference a case study from the book\newline \textit{Beyond Multiple Linear Regression (BMLR)}.}}
+
+## Data - Campus Crime
+
+The Campus Crime dataset contains crime information about reported crimes on either college or university campuses in the US. The variables include \small
+
+-   `Enrollment` = enrollment at the school
+-   `type` = college (C) or university (U)
+-   `nv` = the number of violent crimes for that institution for the given year
+-   `nvrate` = number of violent crimes per 1000 students
+-   `enroll1000` = enrollment at the school, in thousands
+-   `region` = region of the country (C = Central, MW = Midwest, NE = Northeast, SE = Southeast, SW = Southwest, and W = West)
+
+## Data - Campus Crime
+
+```{r data, echo=TRUE}
+crime_data <- read.csv("/Users/asarvet/Library/CloudStorage/OneDrive-UniversityofMassachusetts/UMass/Teaching/Topics/2026/Lectures/Unit3-GLMs/Data/c_data.csv") 
+head(crime_data, 5)
+```
+
+
+
+## Poisson model with Campus Crime data
+
+- It is of interest to compare violent crime across institutional types while accounting for regional differences, so the model includes region, institutional type, and an offset term using enrollment.
+- Let $Y_i$ be the number of violent crime at institution $i$, with $n_i$ and $R_i$ representing the enrollment and region, respectively, at that institution: $$Y_i|R_i \sim Poisson(\lambda_i n_i),$$ where $\lambda_i$ is the violent crime rate at institution $i$.
+- The Poisson model for the crime rate is $$\log(\lambda_i) = \beta_0+\beta_1 U_i+\beta_2 R_i^{MW}+\beta_3 R_i^{NE}+\beta_4 R_i^{SE}+\beta_5 R_i^{SW}+\beta_5 R_i^{W},$$ where $U_i = 1$ if the institution is a university, and $R_i^{\text{`region`}} = 1$ if the institution is located in the `region`, with 0 otherwise for both.
+
+## Poisson model with Campus Crime data (conti.)
+
+$$\log(\lambda_i) = \beta_0+\beta_1 U_i+\beta_2 R_i^{MW}+\beta_3 R_i^{NE}+\beta_4 R_i^{SE}+\beta_5 R_i^{SW}+\beta_6 R_i^{W}$$
+
+The estimated violent crime rates for the university in the Northeast region and in the Central region are $$\log(\lambda_i|U, R^{NE})=\beta_0+\beta_1+\beta_3, \quad \log(\lambda_i|U)=\beta_0+\beta_1,$$
+
+respectively, and subtraction gives $$\log\left(\frac{\lambda_i|U, R^{NE}}{\lambda_i|U}\right) =\beta_3.$$
+
+So, $\exp(\beta_3)$ represents the ratio of the two estimated violent crime rates.
+
+## Model fitting with `glm()`
+
+Using the offset term, the model can be written as \small $$\log(\mu_i) = \beta_0+\beta_1 U_i+\beta_2 R_i^{MW}+\beta_3 R_i^{NE}+\beta_4 R_i^{SE}+\beta_5 R_i^{SW}+\beta_6 R_i^{W} + \log(n_i).$$ \scriptsize
+
+```{r mod-tr, echo=TRUE}
+mod_tr <- glm(nv ~ type + region, family = poisson,
+                   offset = log(enroll1000), data = crime_data)
+
+summary(mod_tr)$coef |> round(3)
+```
+
+\small
+
+-   $\hat\beta_3:$
+-   A 95% CI for $\hat\beta_3$:
+
+## Intepretation of $\hat\beta_3$
+
+-   $\hat\beta_3=0.781$ means that the violent crime rate per 1,000 enrolled in the Northeast is $2.18\,(= e^{0.781})$ times that of the Central region controlling for the type of school.
+-   A 95% confidence interval for this factor is $(1.62, 2.95)$ obtained by exponentiating the CI for $\hat\beta_3$: $(e^{0.481}, e^{1.081}).$
+
+\vspace{0.5 cm}
+
+\textit{Questions:}
+
+::: incremental
+1)  What is the effect of the Southwest region on campus crime rates?
+
+2)  How are violent crime rates at universities estimated compared to those at colleges in the Western region?
+:::
+
+## Interpreting the model output
+
+\scriptsize
+
+```{r, echo=TRUE}
+exp(cbind(coef(mod_tr), confint(mod_tr))) |> round(3)
+```
+
+\small
+
+-   The Northeast, the Southeast, and the Southwest differ significantly from the Central region.
+-   The University indicator is also significant and it can be interpreted as an approximately 40% increase in violent crime rate over colleges after controlling for region.
+
+\normalsize
+
+## Model with an interaction
+
+Consider a model with an interaction between region and type.
+
+
+
+```{r mod-tr-inter, echo=TRUE}
+mod_tr_inter <- glm(nv ~ type + region + region:type, family = poisson,
+                   offset = log(enroll1000), data = crime_data)
+
+summary(mod_tr_inter)$coef |> round(3)
+```
+
+## Model with an interaction (conti.)
+
+::: incremental
+-   How to interpret the violent crime rates at universities compared to those at colleges in the Western region?
+
+    -   The model '`mod_tr_inter`' estimates that violent crime rates are $e^{0.196+2.411}\approx 13.56$ times higher in universities in the West compared to colleges.
+
+\vspace{0.5 cm}
+
+-   \textit{Question:} How is the result different from that of the main effect model `mod_tr`?
+:::
+
+# Model Checking\newline\newline {\small (AIC, BIC, Deviance)}
+
+## AIC & BIC
+
+Commonly used criteria for model comparison include AIC (Akaike Information Criterion) and BIC (Bayesian Information Criterion).
+
+-   AIC = $-2\log L(\hat\beta)+2k$
+-   BIC = $-2\log L(\hat\beta)+k\cdot\log(n)$ \newline where
+    -   $L(\hat\beta)$ is the likelihood estimate of the model (how well the model fits the data)
+    -   $k$ is the number of parameters in the model (model complexity)
+    -   $n$ is the number of observations in the dataset
+-   Lower AIC and BIC values indicate better model performance.
+-   Both balance the fit and complexity by adding the penalty term.
+-   BIC tends to choose models with fewer parameters compared to AIC due to the stronger sample-size-dependent penalty, particularly with large datasets.
+
+## Comparing models using AIC and BIC in the Campus Crime example
+
+\scriptsize
+
+```{r mod-null, echo=TRUE}
+mod_null <- glm(nv ~ 1, family = poisson,
+                   offset = log(enroll1000), data = crime_data)
+```
+
+```{r aic-bic, echo=TRUE}
+AIC(mod_null, mod_tr, mod_tr_inter)
+BIC(mod_null, mod_tr, mod_tr_inter)
+```
+
+## Deviance
+
+Deviance measures how well a model fits the data by quantifying how much the observed data deviates from the fitted model.
+
+-   Formula: $D=-2(\log L(\hat\beta)-\log L(\hat\beta_s)),$ \newline where
+    -   $\log L(\hat\beta)$: Log-likelihood of the fitted model
+    -   $\log L(\hat\beta_s)$: Log-likelihood of the saturated model (a model that fits the data perfectly)
+-   The smaller the deviance, the better the fit.
+-   In the `anova` table, we look at the residual deviance.
+
+## Comparing models using Deviance in the Campus Crime example
+
+\scriptsize
+
+```{r deviance, echo=TRUE}
+anova(mod_null, mod_tr, mod_tr_inter)
+```
+
+\small
+
+-   The addition of the interaction term reduced unexplained variability by 81.3 compared to the main effect model (`mod_tr`).
+-   Adding the interaction term significantly improves the model fit.
+
+\normalsize
+
+## Goodness-of-fit
+
+Goodness-of-fit using deviance is a standard method to assess how well a GLM fits the data.
+
+-   Compute a p-value by comparing the deviance to a chi-squared distribution.
+-   A small p-value (typically $p<0.05$) indicates the evidence of lack of fit, while a larger p-value indicates a decent fit (i.e., the model fits the data adequately).
+
+
+```{r pval-mod-tr-inter, echo=TRUE}
+p.val <- 1 - pchisq(mod_tr_inter$deviance, mod_tr_inter$df.residual)
+p.val
+```
+
+## Possible reasons for lack of fit
+
+-   \textbf{Absence of interactions}: The model might be missing key explanatory variables or interaction effects that better explain the data.
+-   \textbf{Overdispersion}: A common issue in real-world count data. The variance of the response variable may be greater than the mean, violating the Poisson regression assumption. In such cases, Negative Binomial regression may be a good alternative.
+-   \textbf{Nonlinear effects}: The relationship between predictors and the response might not be well captured by a log-linear structure. Using splines could help (next lecture).
+
+

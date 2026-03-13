@@ -1,0 +1,317 @@
+[
+  {
+    "objectID": "unit2-lect2.html#agenda",
+    "href": "unit2-lect2.html#agenda",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Agenda",
+    "text": "Agenda\n\nReview\n\nIdentifying causal effects with the backdoor theorem\n\nIntroducing Unit 2: Generalized linear models\n\nLogistic as GLM\nMLE for GLM"
+  },
+  {
+    "objectID": "unit2-lect2.html#overview-of-unit-2",
+    "href": "unit2-lect2.html#overview-of-unit-2",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Overview of Unit 2",
+    "text": "Overview of Unit 2\n\nIntroduction to GLMs\n\ngeneral mathematical formulation & likelihood function\ncommon models: logistic, poisson\n\nFitting non-linear relationships using splines\n\nBasic introduction to mathematical set-up of splines (basis functions, coefficients, etc…)\nKnot choice vs. penalized splines w/discussion of overfitting\n\nUsing GLMs and splines for estimation of causal effects"
+  },
+  {
+    "objectID": "unit2-lect2.html#glms",
+    "href": "unit2-lect2.html#glms",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "GLMs",
+    "text": "GLMs\nGeneralized Linear Models (GLMs) extend traditional linear regression to handle a wider range of data types and distributions.\n\n3 Components:\n\nThe probability distribution of the outcome variable \\(Y\\)\nThe linear combination of predictor variables, \\[\\eta =\\beta_0 +\\beta_1 x_1 +\\beta_2 x_2 + \\cdots +\\beta_p x_p\\]\nThe link function \\(g\\) such that\n\\[g(\\mu)=\\eta, \\text{ where } \\mu=E(Y|x_1, x_2, \\dots, x_p)\\]"
+  },
+  {
+    "objectID": "unit2-lect2.html#glms---examples",
+    "href": "unit2-lect2.html#glms---examples",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "GLMs - Examples",
+    "text": "GLMs - Examples\n\nContinuous outcomes following a normal distribution \\(Y\\sim N(\\mu, \\sigma^2)\\) with identity link (\\(g(\\mu)=\\mu\\))\nBinary outcomes, \\(Y \\sim Bernoulli(\\mu)\\) with logit link \\(\\displaystyle\\left( g(\\mu)=\\log\\Big(\\frac{\\mu}{1-\\mu}\\Big)\\right)\\) \\(\\Rightarrow  \\text{ Logistic Regression}\\)\nCount outcomes, \\(Y \\sim Poisson(\\mu)\\) with log link \\(\\displaystyle\\left( g(\\mu)=\\log(\\mu)\\right)\\) \\(\\Rightarrow  \\text{ Poisson Regression}\\)"
+  },
+  {
+    "objectID": "unit2-lect2.html#glms---examples-1",
+    "href": "unit2-lect2.html#glms---examples-1",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "GLMs - Examples",
+    "text": "GLMs - Examples\n\nContinuous outcomes following a normal distribution \\(Y\\sim N(\\mu, \\sigma^2)\\) with identity link (\\(g(\\mu)=\\mu\\)) \\(\\Rightarrow  \\text{ Linear Regression}\\)\nBinary outcomes, \\(Y \\sim Bernoulli(\\mu)\\) with logit link \\(\\displaystyle\\left( g(\\mu)=\\log\\Big(\\frac{\\mu}{1-\\mu}\\Big)\\right)\\) \\(\\Rightarrow  \\textcolor{purple}{\\text{ Logistic Regression}}\\)\nCount outcomes, \\(Y \\sim Poisson(\\mu)\\) with log link \\(\\displaystyle\\left( g(\\mu)=\\log(\\mu)\\right)\\) \\(\\Rightarrow  \\text{ Poisson Regression}\\)"
+  },
+  {
+    "objectID": "unit2-lect2.html#data---framingham-heart-study-fhs",
+    "href": "unit2-lect2.html#data---framingham-heart-study-fhs",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Data - Framingham Heart Study (FHS)",
+    "text": "Data - Framingham Heart Study (FHS)\nFHS is a long term, prospective cohort study of residents of the city of Framingham, Massachusetts. It aims to investigate the risk factors and characteristics that contribute to cardiovascular disease (CVD) development.\n\nThere are demographic, behavioral, and medical risk factors.\n\nDemographic variables: male, age, education\nBehavioral variables: CurrentSmoker, cigsPerDay\nMedical variables: diabetes, BMI , etc.\n\nThe response variable:\n\nTenYearCHD: the 10 year risk of coronary heart disease(CHD)\nBinary: 1 “Yes”, 0 “No”"
+  },
+  {
+    "objectID": "unit2-lect2.html#data-setup",
+    "href": "unit2-lect2.html#data-setup",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Data setup",
+    "text": "Data setup\nData processing\n\n# data processing\nfhs &lt;- read.csv(\"/Users/asarvet/Library/CloudStorage/OneDrive-UniversityofMassachusetts/UMass/Teaching/Topics/2026/Lectures/Unit3-GLMs/Data/framingham.csv\") %&gt;%\n  drop_na() %&gt;%\n  mutate(\n    male = factor(male, levels = c(0, 1), labels = c(\"Female\", \"Male\")),\n    currentSmoker = factor(currentSmoker,\n      levels = c(0, 1),\n      labels = c(\"non-smoker\", \"smoker\")\n    ),\n    diabetes = factor(diabetes,\n      levels = c(0, 1),\n      labels = c(\"non-diabetic\", \"diabetic\")\n    ),\n    TenYearCHD = factor(TenYearCHD, levels = c(0, 1), labels = c(\"No\", \"Yes\"))\n  )\n\nSummary of gender, smoking, and diabetes status\n\nfhs %&gt;%\n  select(male, currentSmoker, diabetes) %&gt;%\n  summary()\n\n     male         currentSmoker          diabetes   \n Female:2034   non-smoker:1868   non-diabetic:3557  \n Male  :1622   smoker    :1788   diabetic    :  99"
+  },
+  {
+    "objectID": "unit2-lect2.html#odds",
+    "href": "unit2-lect2.html#odds",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Odds",
+    "text": "Odds\nThe odds of an event represent the ratio of the probability of a particular event occurring to the probability of not occurring.\nFor some event \\(D\\), \\[\\text{odds} = \\frac{P(D)}{P(\\text{not } D)}=\\frac{P(D)}{1-P(D)}\\]\n\nIf \\(P(D)=0.5\\), the odds are 1 (equal chance of the event occurring and not occurring)\nIf \\(P(D)&gt;0.5\\), the odds are greater 1 (the event is more likely to happen than not).\nIf \\(P(D)&lt;0.5\\), the odds are less than 1 (the event less likely to happen than not)."
+  },
+  {
+    "objectID": "unit2-lect2.html#odds-ratios-or",
+    "href": "unit2-lect2.html#odds-ratios-or",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Odds Ratios (OR)",
+    "text": "Odds Ratios (OR)\nOdds ratios compare the odds of an event occurring between two groups.\nIn epidemiology, where the focus might be on the association between a disease (\\(D\\)) and the exposure of a particular factor (\\(X\\)), the odds ratio represents the ratio of the odds of disease occurrence in the exposed group to the odds in the unexposed group: \\[\\begin{align*}\n\\text{OR} &=\\frac{\\text{odds}_{\\text{exposed}}}{\\text{odds}_{\\text{unexposed}}} \\\\\n& = \\frac{\\small P(D|X=\\text{exposed})/[1-P(D|X=\\text{exposed})]}{\\small P(D|X=\\text{unexposed})/[1-P(D|X=\\text{unexposed})]}\n\\end{align*}\\]"
+  },
+  {
+    "objectID": "unit2-lect2.html#odds-ratios-or-1",
+    "href": "unit2-lect2.html#odds-ratios-or-1",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Odds Ratios (OR)",
+    "text": "Odds Ratios (OR)\nOdds ratios compare the odds of an event occurring between two groups.\nIn epidemiology, where the focus might be on the association between a disease (\\(D\\)) and the exposure of a particular factor (\\(X\\)), the odds ratio represents the ratio of the odds of disease occurrence in the exposed group to the odds in the unexposed group: \\[\\begin{align*}\n\\text{OR} &=\\frac{\\text{odds}_{\\text{exposed}}}{\\text{odds}_{\\text{unexposed}}} \\\\\n& = \\frac{\\small P(D|X=\\text{exposed})/[1-P(D|X=\\text{exposed})]}{\\small P(D|X=\\text{unexposed})/[1-P(D|X=\\text{unexposed})]}\n\\end{align*}\\]\n\nIf OR=1, the exposure is not related to the disease.\nIf OR=0.7, the odds of disease among the exposed population is 30% lower than in the unexposed population."
+  },
+  {
+    "objectID": "unit2-lect2.html#association-of-genger-with-chd",
+    "href": "unit2-lect2.html#association-of-genger-with-chd",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Association of genger with CHD",
+    "text": "Association of genger with CHD\n\nlibrary(epitools)\n# computes odds ratios for binary data in a 2x2 contingency table.\nor &lt;- epitools::oddsratio(with(fhs, table(male, TenYearCHD)))\n\n\nor$data\n\n        TenYearCHD\nmale       No Yes Total\n  Female 1784 250  2034\n  Male   1315 307  1622\n  Total  3099 557  3656\n\n\n\nor$measure %&gt;% round(3)\n\n        odds ratio with 95% C.I.\nmale     estimate lower upper\n  Female    1.000    NA    NA\n  Male      1.666 1.389 1.998\n\n\n\nor$p.value\n\n        two-sided\nmale       midp.exact fisher.exact   chi.square\n  Female           NA           NA           NA\n  Male   3.322417e-08 3.306137e-08 2.900448e-08"
+  },
+  {
+    "objectID": "unit2-lect2.html#logit-log-odds-transformation",
+    "href": "unit2-lect2.html#logit-log-odds-transformation",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Logit : log-odds transformation",
+    "text": "Logit : log-odds transformation\nTaking the natural logarithm of the odds gives the logit.\nIn logistic regression, the logarithm of the odds is modeled as a linear function of the explanatory variable \\(X\\): \\[\\text{logit } P(D|X=x)=\\log\\left(\\frac{P(D|X=x)}{1-P(D|X=x)}\\right)=\\beta_0+\\beta_1 x\\]\nEquivalently, \\[P(D|X=x)=\\frac{\\exp(\\beta_0+\\beta_1 x)}{1+\\exp(\\beta_0+\\beta_1 x)}\\]"
+  },
+  {
+    "objectID": "unit2-lect2.html#why-logit",
+    "href": "unit2-lect2.html#why-logit",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Why logit?",
+    "text": "Why logit?\nWhy is the logit link canonical for binary outcomes?\n\nlog-odds maps probabilities from (0, 1) to the entire real line \\((-\\infty, \\infty)\\).\nParameters of the model are variation independent.\nIt makes the model mathematically tractable, statistically robust, and interpretable."
+  },
+  {
+    "objectID": "unit2-lect2.html#from-logistic-regression-to-odds-ratio",
+    "href": "unit2-lect2.html#from-logistic-regression-to-odds-ratio",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "From Logistic regression to Odds ratio",
+    "text": "From Logistic regression to Odds ratio\nWith the FHS data, a logistic regression is \\[\\text{logit } P(\\text{CHD}|G)=\\log \\left(\\frac{P(\\text{CHD}|G)}{1-P(\\text{CHD}|G)}\\right)=\\beta_0+\\beta_1 G,\\] where \\(G=1\\) indicate males, and \\(G=0\\) females. Then, \\[\\begin{align*}\n\\text{logit } P(\\text{CHD}|G=1) &=\\log odds_{\\text{male}}=\\beta_0+\\beta_1\\\\\n\\text{logit } P(\\text{CHD}|G=0) &=\\log odds_{\\text{female}}=\\beta_0.\n\\end{align*}\\]"
+  },
+  {
+    "objectID": "unit2-lect2.html#from-logistic-regression-to-odds-ratio-1",
+    "href": "unit2-lect2.html#from-logistic-regression-to-odds-ratio-1",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "From Logistic regression to Odds ratio",
+    "text": "From Logistic regression to Odds ratio\nSubtraction gives \\[\\begin{align*}\n\\log odds_{\\text{male}}-\\log odds_{\\text{female}}=\\beta_1\\\\\n\\log \\frac{odds_{\\text{male}}}{odds_{\\text{female}}}=\\beta_1.\n\\end{align*}\\] \\(\\Rightarrow\\) \\(\\exp(\\beta_1)\\) represents the odds ratio comparing the odds of the outcome between the two groups (male vs. female)."
+  },
+  {
+    "objectID": "unit2-lect2.html#interpretation-logistic-regression-to-odds-ratio",
+    "href": "unit2-lect2.html#interpretation-logistic-regression-to-odds-ratio",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Interpretation: Logistic regression to odds ratio",
+    "text": "Interpretation: Logistic regression to odds ratio\nRecall\n\nor$measure %&gt;% round(3)\n\n        odds ratio with 95% C.I.\nmale     estimate lower upper\n  Female    1.000    NA    NA\n  Male      1.666 1.389 1.998\n\n\nFit the logistic regression model using the glm() function with the family argument set to binomial\n\nmod1 &lt;- glm(TenYearCHD ~ male, data = fhs, family = \"binomial\")\nbeta1 &lt;- coef(mod1)[2]\nexp(beta1)\n\nmaleMale \n1.665971 \n\n\n:"
+  },
+  {
+    "objectID": "unit2-lect2.html#multiple-logistic-regression",
+    "href": "unit2-lect2.html#multiple-logistic-regression",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Multiple logistic regression",
+    "text": "Multiple logistic regression\nLike linear regression, additional variables can be included in logistic regression models. \\[\\text{logit } P(\\text{CHD}_i|G_i, S_i, A_i) =\\beta_0+\\beta_1 G_i+\\beta_2 S_i+\\beta_3 A_i,\\] where \\(G_i, S_i\\), and \\(A_i\\) represent the gender, smoking status, and age of the \\(i^{th}\\) individual, respectively.\n\nmod2 &lt;- glm(TenYearCHD ~ male + currentSmoker + age, data = fhs, \n            family = \"binomial\")"
+  },
+  {
+    "objectID": "unit2-lect2.html#interpretation-of-logistic-regression-model",
+    "href": "unit2-lect2.html#interpretation-of-logistic-regression-model",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Interpretation of logistic regression model",
+    "text": "Interpretation of logistic regression model\n\nsummary(mod2)$coef %&gt;%  round(3)\n\n                    Estimate Std. Error z value Pr(&gt;|z|)\n(Intercept)           -6.424      0.339 -18.968    0.000\nmaleMale               0.505      0.098   5.129    0.000\ncurrentSmokersmoker    0.320      0.101   3.157    0.002\nage                    0.084      0.006  14.063    0.000\n\n\n:"
+  },
+  {
+    "objectID": "unit2-lect2.html#natural-link-function",
+    "href": "unit2-lect2.html#natural-link-function",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Natural link function",
+    "text": "Natural link function\nIn GLMs, the natural link function is mathematically grounded in the exponential family’s structure.\nA probability distribution belongs to the exponential family if a response variable \\(Y\\) has the probability density function (or pmf) of the form \\[f(y|\\theta)=a(\\theta)b(y)\\exp(y \\cdot Q(\\theta)),\\] where\n\n\\(a(\\theta):\\) a function of the parameters\n\\(b(y):\\) a function of observed data, \\(y\\), independent of \\(\\theta\\)\n\\(Q(\\theta):\\) the “natural parameter”, called the canonical link function."
+  },
+  {
+    "objectID": "unit2-lect2.html#logit-link-function",
+    "href": "unit2-lect2.html#logit-link-function",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Logit link function",
+    "text": "Logit link function\nFor a binary variable \\(Y\\sim Bernoulli(\\pi),\\) \\(E(Y)=\\pi\\) and the probability mass function is \\[\\begin{align*}\nf(y|\\pi)&=\\pi^y(1-\\pi)^{1-y}\\\\\n&=(1-\\pi)\\left(\\frac{\\pi}{1-\\pi} \\right)^y = (1-\\pi)\\exp\\left[y\\cdot \\log \\left(\\frac{\\pi}{1-\\pi} \\right)\\right].\n\\end{align*}\\] This expression matches the general form of the exponential family distribution: \\[\\theta=\\pi, \\quad a(\\pi) = 1-\\pi, \\quad b(y)=1, \\quad Q(\\pi)=\\displaystyle \\log \\left(\\frac{\\pi}{1-\\pi} \\right)\\] Thus, \\(\\displaystyle \\log \\left(\\frac{\\pi}{1-\\pi} \\right) = \\text{logit} (\\pi)\\) is the canonical link function for binary data."
+  },
+  {
+    "objectID": "unit2-lect2.html#likelihood",
+    "href": "unit2-lect2.html#likelihood",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Likelihood",
+    "text": "Likelihood\n\nFor a dataset, the likelihood function maps parameter values to a measure of how well those values explain the data.\nThe parameters in the logistic regression (\\(\\beta_0, \\beta_1, \\cdots, \\beta_k\\)) are estimated using maximum likelihood.\nFor the binary variable \\(Y\\) with independent observations \\((y_1,y_2, \\cdots, y_n),\\) the likelihood is given by \\[L(\\boldsymbol{\\beta})=\\prod_{i=1}^{n} {\\pi_i}^{y_i}(1-{\\pi_i})^{1-{y_i}},\\] where \\(\\pi_i=\\frac{\\exp(X_i\\beta)}{1+\\exp(X_i\\beta).}\\)"
+  },
+  {
+    "objectID": "unit2-lect2.html#likelihood-1",
+    "href": "unit2-lect2.html#likelihood-1",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Likelihood",
+    "text": "Likelihood\n\nThe log-likelihood is used to simplify calculations: \\[\\ell(\\boldsymbol{\\beta}):=\\log L(\\boldsymbol{\\beta}) = \\sum_{i=1}^{n} \\left[{y_i}\\log{\\pi_i}+ (1-{y_i})\\log(1-{\\pi_i})\\right] \\]"
+  },
+  {
+    "objectID": "unit2-lect2.html#estimating-parameters",
+    "href": "unit2-lect2.html#estimating-parameters",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Estimating parameters",
+    "text": "Estimating parameters\nThe maximum likelihood estimation (MLE) is used to estimate the parameters of the model by maximizing the likelihood of the observed data. The overall principle:\n\nTake the likelihood function \\(L(\\beta)\\)\nFind the value \\(\\beta_{max}\\) that maximizes \\(L(\\beta)\\)\n\n\\(\\beta_{max} = \\arg\\max\\limits_{\\beta}L(\\beta)\\)\nTake \\(\\hat{\\beta}_{MLE} = \\beta_{max}\\) to be your MLE"
+  },
+  {
+    "objectID": "unit2-lect2.html#estimating-parameters-1",
+    "href": "unit2-lect2.html#estimating-parameters-1",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Estimating parameters",
+    "text": "Estimating parameters\n\nTrick 1: \\(\\arg\\max\\limits_{\\beta}L(\\beta) = \\arg\\max\\limits_{\\beta}\\ell(\\beta)\\)\nTrick 2: The maximum can be found by taking the partial derivatives of \\(\\ell(\\beta)\\), setting it to 0 and solving for each \\(\\beta_j\\), \\[\\frac{\\partial \\ell(\\beta)}{\\partial \\beta_j}=0 \\text{ for all } j=1,2,...,k.\\] (provided that the partial derivatives are negative and that a solution exists)."
+  },
+  {
+    "objectID": "unit2-lect2.html#estimating-parameters-2",
+    "href": "unit2-lect2.html#estimating-parameters-2",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Estimating parameters",
+    "text": "Estimating parameters\nMLEs for the parameters of GLMs:\n\nclosed form solutions do not exist\nnumerical methods are used the glm function uses the Iterative Reweighted Least Squares method, a multivariate version of Newton-Raphson method to iteratively find the zero of a function."
+  },
+  {
+    "objectID": "unit2-lect2.html#link-function-for-poisson-regression",
+    "href": "unit2-lect2.html#link-function-for-poisson-regression",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Link function for Poisson regression",
+    "text": "Link function for Poisson regression\nIn the GLM framework, Poisson regression is used to model count data (i.e., the number of events that happen in a fixed period of time or space).\nAssume the count response variable \\(Y \\sim Poisson(\\mu)\\). Then, \\(E(Y) = \\mu\\) and the probability mass function is \\[f(y|\\mu)=\\frac{\\exp{(-\\mu)}\\mu^y}{y!}=\\exp{(-\\mu)}\\frac{1}{y!}\\cdot\\exp{\\left( y\\log \\mu\\right)}.\\] Thus, for Poisson regression, the canonical link function is the log link (\\(\\displaystyle \\log \\mu\\))."
+  },
+  {
+    "objectID": "unit2-lect2.html#poisson-regression-model",
+    "href": "unit2-lect2.html#poisson-regression-model",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Poisson Regression Model",
+    "text": "Poisson Regression Model\nPoisson Regression Model in GLM can be written as \\[\\log \\mu_i = \\beta_0 + \\mathbf{X}_i \\mathbf{\\beta},\\] where\n\n\\(Y_i\\) is the count outcome for the \\(i^{th}\\) observation.\n\\(\\mu_i=E(Y_i|\\mathbf{X}_i)\\) expected value of the outcome given the covariates \\(\\mathbf{X}_i\\).\n\\(\\mathbf{X}_i = [X_{i1}\\; X_{i2}\\; \\cdots\\; X_{ik}]\\) is a vector of predictors for the \\(i^{th}\\) observation.\n\\({\\beta} = [\\beta_1\\; \\beta_2\\; \\cdots\\; \\beta_k]^{T}\\)"
+  },
+  {
+    "objectID": "unit2-lect2.html#poisson-regression-model-1",
+    "href": "unit2-lect2.html#poisson-regression-model-1",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Poisson Regression Model",
+    "text": "Poisson Regression Model\n The logarithm maps the value of \\(\\mu_i\\) from the positive domain \\([0,\\infty)\\) to the entire real line \\((-\\infty, \\infty)\\), which allows for a linear relationship between the transformed value and the predictors."
+  },
+  {
+    "objectID": "unit2-lect2.html#poisson-regression-for-rates-using-offsets",
+    "href": "unit2-lect2.html#poisson-regression-for-rates-using-offsets",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Poisson regression for rates using offsets",
+    "text": "Poisson regression for rates using offsets\n\nPoisson regression can also handle rate data by incorporating an offset. The offset ensures that the model accounts for differences in the scale of an exposure variable (e.g., time, population size).\nSuppose we are studying the cases of COVID-19, \\(Y_i\\), across several cities with different population sizes \\(n_i\\). The model for the counts would ignore that larger cities naturally have more cases simply due to higher populations. Instead, we model the case rate: \\[\\lambda_i=\\frac{Y_i}{n_i} \\quad \\text{ with }\\quad E(\\lambda_i) = \\frac{\\mu_i}{n_i}.\\]"
+  },
+  {
+    "objectID": "unit2-lect2.html#poisson-regression-for-rates-using-offsets-continued",
+    "href": "unit2-lect2.html#poisson-regression-for-rates-using-offsets-continued",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Poisson regression for rates using offsets (continued)",
+    "text": "Poisson regression for rates using offsets (continued)\nA loglinear model for the expected rate is of the form \\[\\begin{align*}\n\\log E(Y_i/n_i) &= \\beta_0 + \\mathbf{X}_i {\\beta}\\\\\n\\iff \\log E(Y_i) - \\log (n_i) &= \\beta_0 + \\mathbf{X}_i {\\beta}\\\\\n\\iff \\qquad\\;\\, \\log (\\mu_i) \\quad &= \\beta_0 + \\mathbf{X}_i {\\beta} + \\underbrace{\\log (n_i)}_{\\text{offset}}\n\\end{align*}\\] Thus, the Poisson regression incorporates the offset term as a predictor with its coefficient fixed to 1.\nThe expected response count is \\(\\mu_i=n_i\\exp(\\beta_0 + \\mathbf{X}_i {\\beta}).\\)\n Using an offset allows Poisson regression to make meaningful comparisons between groups with different levels of exposure."
+  },
+  {
+    "objectID": "unit2-lect2.html#data---campus-crime",
+    "href": "unit2-lect2.html#data---campus-crime",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Data - Campus Crime",
+    "text": "Data - Campus Crime\nThe Campus Crime dataset contains crime information about reported crimes on either college or university campuses in the US. The variables include \n\nEnrollment = enrollment at the school\ntype = college (C) or university (U)\nnv = the number of violent crimes for that institution for the given year\nnvrate = number of violent crimes per 1000 students\nenroll1000 = enrollment at the school, in thousands\nregion = region of the country (C = Central, MW = Midwest, NE = Northeast, SE = Southeast, SW = Southwest, and W = West)"
+  },
+  {
+    "objectID": "unit2-lect2.html#data---campus-crime-1",
+    "href": "unit2-lect2.html#data---campus-crime-1",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Data - Campus Crime",
+    "text": "Data - Campus Crime\n\ncrime_data &lt;- read.csv(\"/Users/asarvet/Library/CloudStorage/OneDrive-UniversityofMassachusetts/UMass/Teaching/Topics/2026/Lectures/Unit3-GLMs/Data/c_data.csv\") \nhead(crime_data, 5)\n\n  Enrollment type nv     nvrate enroll1000 region\n1       5590    U 30 5.36672630      5.590     SE\n2        540    C  0 0.00000000      0.540     SE\n3      35747    U 23 0.64341064     35.747      W\n4      28176    C  1 0.03549120     28.176      W\n5      10568    U  1 0.09462528     10.568     SW"
+  },
+  {
+    "objectID": "unit2-lect2.html#poisson-model-with-campus-crime-data",
+    "href": "unit2-lect2.html#poisson-model-with-campus-crime-data",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Poisson model with Campus Crime data",
+    "text": "Poisson model with Campus Crime data\n\nIt is of interest to compare violent crime across institutional types while accounting for regional differences, so the model includes region, institutional type, and an offset term using enrollment.\nLet \\(Y_i\\) be the number of violent crime at institution \\(i\\), with \\(n_i\\) and \\(R_i\\) representing the enrollment and region, respectively, at that institution: \\[Y_i|R_i \\sim Poisson(\\lambda_i n_i),\\] where \\(\\lambda_i\\) is the violent crime rate at institution \\(i\\).\nThe Poisson model for the crime rate is \\[\\log(\\lambda_i) = \\beta_0+\\beta_1 U_i+\\beta_2 R_i^{MW}+\\beta_3 R_i^{NE}+\\beta_4 R_i^{SE}+\\beta_5 R_i^{SW}+\\beta_5 R_i^{W},\\] where \\(U_i = 1\\) if the institution is a university, and \\(R_i^{\\text{`region`}} = 1\\) if the institution is located in the region, with 0 otherwise for both."
+  },
+  {
+    "objectID": "unit2-lect2.html#poisson-model-with-campus-crime-data-conti.",
+    "href": "unit2-lect2.html#poisson-model-with-campus-crime-data-conti.",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Poisson model with Campus Crime data (conti.)",
+    "text": "Poisson model with Campus Crime data (conti.)\n\\[\\log(\\lambda_i) = \\beta_0+\\beta_1 U_i+\\beta_2 R_i^{MW}+\\beta_3 R_i^{NE}+\\beta_4 R_i^{SE}+\\beta_5 R_i^{SW}+\\beta_6 R_i^{W}\\]\nThe estimated violent crime rates for the university in the Northeast region and in the Central region are \\[\\log(\\lambda_i|U, R^{NE})=\\beta_0+\\beta_1+\\beta_3, \\quad \\log(\\lambda_i|U)=\\beta_0+\\beta_1,\\]\nrespectively, and subtraction gives \\[\\log\\left(\\frac{\\lambda_i|U, R^{NE}}{\\lambda_i|U}\\right) =\\beta_3.\\]\nSo, \\(\\exp(\\beta_3)\\) represents the ratio of the two estimated violent crime rates."
+  },
+  {
+    "objectID": "unit2-lect2.html#model-fitting-with-glm",
+    "href": "unit2-lect2.html#model-fitting-with-glm",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Model fitting with glm()",
+    "text": "Model fitting with glm()\nUsing the offset term, the model can be written as \\[\\log(\\mu_i) = \\beta_0+\\beta_1 U_i+\\beta_2 R_i^{MW}+\\beta_3 R_i^{NE}+\\beta_4 R_i^{SE}+\\beta_5 R_i^{SW}+\\beta_6 R_i^{W} + \\log(n_i).\\] \n\nmod_tr &lt;- glm(nv ~ type + region, family = poisson,\n                   offset = log(enroll1000), data = crime_data)\n\nsummary(mod_tr)$coef |&gt; round(3)\n\n            Estimate Std. Error z value Pr(&gt;|z|)\n(Intercept)   -1.602      0.171  -9.355    0.000\ntypeU          0.340      0.132   2.570    0.010\nregionMW       0.099      0.178   0.560    0.575\nregionNE       0.781      0.153   5.103    0.000\nregionSE       0.877      0.153   5.725    0.000\nregionSW       0.503      0.185   2.715    0.007\nregionW        0.273      0.187   1.458    0.145\n\n\n\n\\(\\hat\\beta_3:\\)\nA 95% CI for \\(\\hat\\beta_3\\):"
+  },
+  {
+    "objectID": "unit2-lect2.html#intepretation-of-hatbeta_3",
+    "href": "unit2-lect2.html#intepretation-of-hatbeta_3",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Intepretation of \\(\\hat\\beta_3\\)",
+    "text": "Intepretation of \\(\\hat\\beta_3\\)\n\n\\(\\hat\\beta_3=0.781\\) means that the violent crime rate per 1,000 enrolled in the Northeast is \\(2.18\\,(= e^{0.781})\\) times that of the Central region controlling for the type of school.\nA 95% confidence interval for this factor is \\((1.62, 2.95)\\) obtained by exponentiating the CI for \\(\\hat\\beta_3\\): \\((e^{0.481}, e^{1.081}).\\)\n\n\n\nWhat is the effect of the Southwest region on campus crime rates?\nHow are violent crime rates at universities estimated compared to those at colleges in the Western region?"
+  },
+  {
+    "objectID": "unit2-lect2.html#interpreting-the-model-output",
+    "href": "unit2-lect2.html#interpreting-the-model-output",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Interpreting the model output",
+    "text": "Interpreting the model output\n\nexp(cbind(coef(mod_tr), confint(mod_tr))) |&gt; round(3)\n\n                  2.5 % 97.5 %\n(Intercept) 0.202 0.143  0.279\ntypeU       1.405 1.092  1.836\nregionMW    1.105 0.779  1.565\nregionNE    2.184 1.625  2.964\nregionSE    2.403 1.787  3.261\nregionSW    1.653 1.146  2.373\nregionW     1.314 0.907  1.895\n\n\n\nThe Northeast, the Southeast, and the Southwest differ significantly from the Central region.\nThe University indicator is also significant and it can be interpreted as an approximately 40% increase in violent crime rate over colleges after controlling for region."
+  },
+  {
+    "objectID": "unit2-lect2.html#model-with-an-interaction",
+    "href": "unit2-lect2.html#model-with-an-interaction",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Model with an interaction",
+    "text": "Model with an interaction\nConsider a model with an interaction between region and type.\n\nmod_tr_inter &lt;- glm(nv ~ type + region + region:type, family = poisson,\n                   offset = log(enroll1000), data = crime_data)\n\nsummary(mod_tr_inter)$coef |&gt; round(3)\n\n               Estimate Std. Error z value Pr(&gt;|z|)\n(Intercept)      -1.474      0.354  -4.169    0.000\ntypeU             0.196      0.378   0.519    0.604\nregionMW         -1.977      1.061  -1.863    0.062\nregionNE          1.553      0.382   4.066    0.000\nregionSE          0.251      0.486   0.516    0.606\nregionSW        -15.463    736.934  -0.021    0.983\nregionW          -1.834      0.791  -2.319    0.020\ntypeU:regionMW    2.196      1.077   2.040    0.041\ntypeU:regionNE   -1.070      0.420  -2.547    0.011\ntypeU:regionSE    0.694      0.512   1.356    0.175\ntypeU:regionSW   16.084    736.934   0.022    0.983\ntypeU:regionW     2.411      0.814   2.962    0.003"
+  },
+  {
+    "objectID": "unit2-lect2.html#model-with-an-interaction-conti.",
+    "href": "unit2-lect2.html#model-with-an-interaction-conti.",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Model with an interaction (conti.)",
+    "text": "Model with an interaction (conti.)\n\nHow to interpret the violent crime rates at universities compared to those at colleges in the Western region?\n\nThe model ‘mod_tr_inter’ estimates that violent crime rates are \\(e^{0.196+2.411}\\approx 13.56\\) times higher in universities in the West compared to colleges.\n\n\n\n How is the result different from that of the main effect model mod_tr?"
+  },
+  {
+    "objectID": "unit2-lect2.html#aic-bic",
+    "href": "unit2-lect2.html#aic-bic",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "AIC & BIC",
+    "text": "AIC & BIC\nCommonly used criteria for model comparison include AIC (Akaike Information Criterion) and BIC (Bayesian Information Criterion).\n\nAIC = \\(-2\\log L(\\hat\\beta)+2k\\)\nBIC = \\(-2\\log L(\\hat\\beta)+k\\cdot\\log(n)\\) where\n\n\\(L(\\hat\\beta)\\) is the likelihood estimate of the model (how well the model fits the data)\n\\(k\\) is the number of parameters in the model (model complexity)\n\\(n\\) is the number of observations in the dataset\n\nLower AIC and BIC values indicate better model performance.\nBoth balance the fit and complexity by adding the penalty term.\nBIC tends to choose models with fewer parameters compared to AIC due to the stronger sample-size-dependent penalty, particularly with large datasets."
+  },
+  {
+    "objectID": "unit2-lect2.html#comparing-models-using-aic-and-bic-in-the-campus-crime-example",
+    "href": "unit2-lect2.html#comparing-models-using-aic-and-bic-in-the-campus-crime-example",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Comparing models using AIC and BIC in the Campus Crime example",
+    "text": "Comparing models using AIC and BIC in the Campus Crime example\n\nmod_null &lt;- glm(nv ~ 1, family = poisson,\n                   offset = log(enroll1000), data = crime_data)\n\n\nAIC(mod_null, mod_tr, mod_tr_inter)\n\n             df      AIC\nmod_null      1 710.8748\nmod_tr        7 657.8861\nmod_tr_inter 12 586.5739\n\nBIC(mod_null, mod_tr, mod_tr_inter)\n\n             df      BIC\nmod_null      1 713.2692\nmod_tr        7 674.6473\nmod_tr_inter 12 615.3073"
+  },
+  {
+    "objectID": "unit2-lect2.html#deviance",
+    "href": "unit2-lect2.html#deviance",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Deviance",
+    "text": "Deviance\nDeviance measures how well a model fits the data by quantifying how much the observed data deviates from the fitted model.\n\nFormula: \\(D=-2(\\log L(\\hat\\beta)-\\log L(\\hat\\beta_s)),\\) where\n\n\\(\\log L(\\hat\\beta)\\): Log-likelihood of the fitted model\n\\(\\log L(\\hat\\beta_s)\\): Log-likelihood of the saturated model (a model that fits the data perfectly)\n\nThe smaller the deviance, the better the fit.\nIn the anova table, we look at the residual deviance."
+  },
+  {
+    "objectID": "unit2-lect2.html#comparing-models-using-deviance-in-the-campus-crime-example",
+    "href": "unit2-lect2.html#comparing-models-using-deviance-in-the-campus-crime-example",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Comparing models using Deviance in the Campus Crime example",
+    "text": "Comparing models using Deviance in the Campus Crime example\n\nanova(mod_null, mod_tr, mod_tr_inter)\n\nAnalysis of Deviance Table\n\nModel 1: nv ~ 1\nModel 2: nv ~ type + region\nModel 3: nv ~ type + region + region:type\n  Resid. Df Resid. Dev Df Deviance  Pr(&gt;Chi)    \n1        80     491.00                          \n2        74     426.01  6   64.989 4.337e-12 ***\n3        69     344.70  5   81.312 4.459e-16 ***\n---\nSignif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1\n\n\n\nThe addition of the interaction term reduced unexplained variability by 81.3 compared to the main effect model (mod_tr).\nAdding the interaction term significantly improves the model fit."
+  },
+  {
+    "objectID": "unit2-lect2.html#goodness-of-fit",
+    "href": "unit2-lect2.html#goodness-of-fit",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Goodness-of-fit",
+    "text": "Goodness-of-fit\nGoodness-of-fit using deviance is a standard method to assess how well a GLM fits the data.\n\nCompute a p-value by comparing the deviance to a chi-squared distribution.\nA small p-value (typically \\(p&lt;0.05\\)) indicates the evidence of lack of fit, while a larger p-value indicates a decent fit (i.e., the model fits the data adequately).\n\n\np.val &lt;- 1 - pchisq(mod_tr_inter$deviance, mod_tr_inter$df.residual)\np.val\n\n[1] 0"
+  },
+  {
+    "objectID": "unit2-lect2.html#possible-reasons-for-lack-of-fit",
+    "href": "unit2-lect2.html#possible-reasons-for-lack-of-fit",
+    "title": "Introduction to Generalized Linear Models",
+    "section": "Possible reasons for lack of fit",
+    "text": "Possible reasons for lack of fit\n\n: The model might be missing key explanatory variables or interaction effects that better explain the data.\n: A common issue in real-world count data. The variance of the response variable may be greater than the mean, violating the Poisson regression assumption. In such cases, Negative Binomial regression may be a good alternative.\n: The relationship between predictors and the response might not be well captured by a log-linear structure. Using splines could help (next lecture)."
+  }
+]
